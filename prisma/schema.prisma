@@ -41,6 +41,7 @@ model Profile {
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   progress       UserProgress?
   achievements   UserAchievement[]
+  quizProgress   UserQuizProgress[]
 
   @@index([userId])
   @@map("profile")
@@ -56,6 +57,97 @@ model UserProgress {
 
   @@index([profileId])
   @@map("user_progress")
+}
+
+enum QuizType {
+  MULTIPLE_CHOICE
+  YES_NO
+}
+
+enum QuizStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model Quiz {
+  id              String             @id @default(cuid())
+  slug            String             @unique
+  title           String
+  description     String?
+  previewImageUrl String?
+  type            QuizType           @default(MULTIPLE_CHOICE)
+  status          QuizStatus         @default(DRAFT)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  questions       QuizQuestion[]
+  imagePool       QuizImage[]
+  userProgress    UserQuizProgress[]
+
+  @@map("quiz")
+}
+
+model QuizQuestion {
+  id         String       @id @default(cuid())
+  quizId     String
+  text       String
+  fact       String
+  imageUrl   String?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  quiz       Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  answers    QuizAnswer[]
+
+  @@index([quizId])
+  @@map("quiz_question")
+}
+
+model QuizAnswer {
+  id         String       @id @default(cuid())
+  questionId String
+  orderIndex Int
+  text       String
+  isCorrect  Boolean      @default(false)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  question   QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([questionId, orderIndex])
+  @@index([questionId])
+  @@map("quiz_answer")
+}
+
+model QuizImage {
+  id        String   @id @default(cuid())
+  quizId    String
+  imageUrl  String
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  quiz      Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([quizId])
+  @@map("quiz_image")
+}
+
+model UserQuizProgress {
+  id                 String    @id @default(cuid())
+  profileId          String
+  quizId             String
+  currentQuestionIndex Int     @default(0)
+  correctAnswers     Int       @default(0)
+  questionOrderIds   Json?
+  answeredQuestionIds Json?
+  completedAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  profile            Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  quiz               Quiz      @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@unique([profileId, quizId])
+  @@index([profileId])
+  @@index([quizId])
+  @@map("user_quiz_progress")
 }
 
 model Achievement {

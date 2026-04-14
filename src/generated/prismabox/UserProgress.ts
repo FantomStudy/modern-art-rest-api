@@ -1,8 +1,6 @@
 import { t } from "elysia";
-
-import { __transformDate__ } from "./__transformDate__";
-
 import { __nullable__ } from "./__nullable__";
+import { __transformDate__ } from "./__transformDate__";
 
 export const UserProgressPlain = t.Object(
   {
@@ -103,26 +101,16 @@ export const UserProgressWhereUnique = t.Recursive(
     t.Intersect(
       [
         t.Partial(
-          t.Object(
-            { id: t.String(), profileId: t.String() },
-            { additionalProperties: false },
-          ),
+          t.Object({ id: t.String(), profileId: t.String() }, { additionalProperties: false }),
           { additionalProperties: false },
         ),
-        t.Union(
-          [t.Object({ id: t.String() }), t.Object({ profileId: t.String() })],
-          { additionalProperties: false },
-        ),
+        t.Union([t.Object({ id: t.String() }), t.Object({ profileId: t.String() })], {
+          additionalProperties: false,
+        }),
         t.Partial(
           t.Object({
-            AND: t.Union([
-              Self,
-              t.Array(Self, { additionalProperties: false }),
-            ]),
-            NOT: t.Union([
-              Self,
-              t.Array(Self, { additionalProperties: false }),
-            ]),
+            AND: t.Union([Self, t.Array(Self, { additionalProperties: false })]),
+            NOT: t.Union([Self, t.Array(Self, { additionalProperties: false })]),
             OR: t.Array(Self, { additionalProperties: false }),
           }),
           { additionalProperties: false },
@@ -161,10 +149,7 @@ export const UserProgressSelect = t.Partial(
 );
 
 export const UserProgressInclude = t.Partial(
-  t.Object(
-    { profile: t.Boolean(), _count: t.Boolean() },
-    { additionalProperties: false },
-  ),
+  t.Object({ profile: t.Boolean(), _count: t.Boolean() }, { additionalProperties: false }),
 );
 
 export const UserProgressOrderBy = t.Partial(
@@ -190,10 +175,9 @@ export const UserProgressOrderBy = t.Partial(
   ),
 );
 
-export const UserProgress = t.Composite(
-  [UserProgressPlain, UserProgressRelations],
-  { additionalProperties: false },
-);
+export const UserProgress = t.Composite([UserProgressPlain, UserProgressRelations], {
+  additionalProperties: false,
+});
 
 export const UserProgressInputCreate = t.Composite(
   [UserProgressPlainInputCreate, UserProgressRelationsInputCreate],

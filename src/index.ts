@@ -1,7 +1,8 @@
 import openapi from "@elysiajs/openapi";
 import { Elysia } from "elysia";
-import { authPlugin, AuthOpenAPI } from "./modules/auth";
+import { AuthOpenAPI, authPlugin } from "./modules/auth";
 import { profilePlugin } from "./modules/profile";
+import { quizPlugin } from "./modules/quiz";
 
 const APP_PORT = process.env.PORT || 3000;
 
@@ -20,6 +21,7 @@ const app = new Elysia()
   )
   .use(authPlugin)
   .use(profilePlugin)
+  .use(quizPlugin)
   .listen(APP_PORT);
 
 console.log(`🦊 Elysia is running at http://${app.server?.hostname}:${app.server?.port}`);
