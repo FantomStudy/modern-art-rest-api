@@ -1,6 +1,6 @@
 {
   "name": "elysia-app",
-  "version": "1.0.50",
+  "version": "1.0.0",
   "type": "module",
   "module": "src/index.js",
   "scripts": {
@@ -16,11 +16,11 @@
     "better-auth": "^1.6.2",
     "elysia": "latest",
     "oxfmt": "^0.44.0",
-    "pg": "^8.20.0",
-    "prismabox": "^1.1.26"
+    "pg": "^8.20.0"
   },
   "devDependencies": {
     "bun-types": "^1.3.12",
-    "prisma": "^7.7.0"
+    "prisma": "^7.7.0",
+    "prismabox": "^1.1.26"
   }
 }

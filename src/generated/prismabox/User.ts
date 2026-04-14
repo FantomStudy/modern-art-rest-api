@@ -56,6 +56,19 @@ export const UserRelations = t.Object(
       ),
       { additionalProperties: false },
     ),
+    profile: __nullable__(
+      t.Object(
+        {
+          id: t.String(),
+          userId: t.String(),
+          displayName: __nullable__(t.String()),
+          avatarUrl: __nullable__(t.String()),
+          createdAt: t.Date(),
+          updatedAt: t.Date(),
+        },
+        { additionalProperties: false },
+      ),
+    ),
   },
   { additionalProperties: false },
 );
@@ -108,6 +121,19 @@ export const UserRelationsInputCreate = t.Object(
               },
               { additionalProperties: false },
             ),
+            { additionalProperties: false },
+          ),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+    profile: t.Optional(
+      t.Object(
+        {
+          connect: t.Object(
+            {
+              id: t.String({ additionalProperties: false }),
+            },
             { additionalProperties: false },
           ),
         },
@@ -171,6 +197,20 @@ export const UserRelationsInputUpdate = t.Partial(
           { additionalProperties: false },
         ),
       ),
+      profile: t.Partial(
+        t.Object(
+          {
+            connect: t.Object(
+              {
+                id: t.String({ additionalProperties: false }),
+              },
+              { additionalProperties: false },
+            ),
+            disconnect: t.Boolean(),
+          },
+          { additionalProperties: false },
+        ),
+      ),
     },
     { additionalProperties: false },
   ),
@@ -203,16 +243,26 @@ export const UserWhereUnique = t.Recursive(
     t.Intersect(
       [
         t.Partial(
-          t.Object({ id: t.String(), email: t.String() }, { additionalProperties: false }),
+          t.Object(
+            { id: t.String(), email: t.String() },
+            { additionalProperties: false },
+          ),
           { additionalProperties: false },
         ),
-        t.Union([t.Object({ id: t.String() }), t.Object({ email: t.String() })], {
-          additionalProperties: false,
-        }),
+        t.Union(
+          [t.Object({ id: t.String() }), t.Object({ email: t.String() })],
+          { additionalProperties: false },
+        ),
         t.Partial(
           t.Object({
-            AND: t.Union([Self, t.Array(Self, { additionalProperties: false })]),
-            NOT: t.Union([Self, t.Array(Self, { additionalProperties: false })]),
+            AND: t.Union([
+              Self,
+              t.Array(Self, { additionalProperties: false }),
+            ]),
+            NOT: t.Union([
+              Self,
+              t.Array(Self, { additionalProperties: false }),
+            ]),
             OR: t.Array(Self, { additionalProperties: false }),
           }),
           { additionalProperties: false },
@@ -249,6 +299,7 @@ export const UserSelect = t.Partial(
       updatedAt: t.Boolean(),
       accounts: t.Boolean(),
       sessions: t.Boolean(),
+      profile: t.Boolean(),
       _count: t.Boolean(),
     },
     { additionalProperties: false },
@@ -257,7 +308,12 @@ export const UserSelect = t.Partial(
 
 export const UserInclude = t.Partial(
   t.Object(
-    { accounts: t.Boolean(), sessions: t.Boolean(), _count: t.Boolean() },
+    {
+      accounts: t.Boolean(),
+      sessions: t.Boolean(),
+      profile: t.Boolean(),
+      _count: t.Boolean(),
+    },
     { additionalProperties: false },
   ),
 );
@@ -295,10 +351,12 @@ export const User = t.Composite([UserPlain, UserRelations], {
   additionalProperties: false,
 });
 
-export const UserInputCreate = t.Composite([UserPlainInputCreate, UserRelationsInputCreate], {
-  additionalProperties: false,
-});
+export const UserInputCreate = t.Composite(
+  [UserPlainInputCreate, UserRelationsInputCreate],
+  { additionalProperties: false },
+);
 
-export const UserInputUpdate = t.Composite([UserPlainInputUpdate, UserRelationsInputUpdate], {
-  additionalProperties: false,
-});
+export const UserInputUpdate = t.Composite(
+  [UserPlainInputUpdate, UserRelationsInputUpdate],
+  { additionalProperties: false },
+);

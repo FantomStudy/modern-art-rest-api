@@ -1,0 +1,322 @@
+import { t } from "elysia";
+
+import { __transformDate__ } from "./__transformDate__";
+
+import { __nullable__ } from "./__nullable__";
+
+export const ProfilePlain = t.Object(
+  {
+    id: t.String(),
+    userId: t.String(),
+    displayName: __nullable__(t.String()),
+    avatarUrl: __nullable__(t.String()),
+    createdAt: t.Date(),
+    updatedAt: t.Date(),
+  },
+  { additionalProperties: false },
+);
+
+export const ProfileRelations = t.Object(
+  {
+    user: t.Object(
+      {
+        id: t.String(),
+        name: t.String(),
+        email: t.String(),
+        emailVerified: t.Boolean(),
+        image: __nullable__(t.String()),
+        createdAt: t.Date(),
+        updatedAt: t.Date(),
+      },
+      { additionalProperties: false },
+    ),
+    progress: __nullable__(
+      t.Object(
+        {
+          id: t.String(),
+          profileId: t.String(),
+          xp: t.Integer(),
+          createdAt: t.Date(),
+          updatedAt: t.Date(),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+    achievements: t.Array(
+      t.Object(
+        {
+          id: t.String(),
+          profileId: t.String(),
+          achievementId: t.String(),
+          unlockedAt: t.Date(),
+          progress: t.Integer(),
+          metadata: __nullable__(t.Any()),
+          createdAt: t.Date(),
+          updatedAt: t.Date(),
+        },
+        { additionalProperties: false },
+      ),
+      { additionalProperties: false },
+    ),
+  },
+  { additionalProperties: false },
+);
+
+export const ProfilePlainInputCreate = t.Object(
+  {
+    displayName: t.Optional(__nullable__(t.String())),
+    avatarUrl: t.Optional(__nullable__(t.String())),
+  },
+  { additionalProperties: false },
+);
+
+export const ProfilePlainInputUpdate = t.Object(
+  {
+    displayName: t.Optional(__nullable__(t.String())),
+    avatarUrl: t.Optional(__nullable__(t.String())),
+  },
+  { additionalProperties: false },
+);
+
+export const ProfileRelationsInputCreate = t.Object(
+  {
+    user: t.Object(
+      {
+        connect: t.Object(
+          {
+            id: t.String({ additionalProperties: false }),
+          },
+          { additionalProperties: false },
+        ),
+      },
+      { additionalProperties: false },
+    ),
+    progress: t.Optional(
+      t.Object(
+        {
+          connect: t.Object(
+            {
+              id: t.String({ additionalProperties: false }),
+            },
+            { additionalProperties: false },
+          ),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+    achievements: t.Optional(
+      t.Object(
+        {
+          connect: t.Array(
+            t.Object(
+              {
+                id: t.String({ additionalProperties: false }),
+              },
+              { additionalProperties: false },
+            ),
+            { additionalProperties: false },
+          ),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+  },
+  { additionalProperties: false },
+);
+
+export const ProfileRelationsInputUpdate = t.Partial(
+  t.Object(
+    {
+      user: t.Object(
+        {
+          connect: t.Object(
+            {
+              id: t.String({ additionalProperties: false }),
+            },
+            { additionalProperties: false },
+          ),
+        },
+        { additionalProperties: false },
+      ),
+      progress: t.Partial(
+        t.Object(
+          {
+            connect: t.Object(
+              {
+                id: t.String({ additionalProperties: false }),
+              },
+              { additionalProperties: false },
+            ),
+            disconnect: t.Boolean(),
+          },
+          { additionalProperties: false },
+        ),
+      ),
+      achievements: t.Partial(
+        t.Object(
+          {
+            connect: t.Array(
+              t.Object(
+                {
+                  id: t.String({ additionalProperties: false }),
+                },
+                { additionalProperties: false },
+              ),
+              { additionalProperties: false },
+            ),
+            disconnect: t.Array(
+              t.Object(
+                {
+                  id: t.String({ additionalProperties: false }),
+                },
+                { additionalProperties: false },
+              ),
+              { additionalProperties: false },
+            ),
+          },
+          { additionalProperties: false },
+        ),
+      ),
+    },
+    { additionalProperties: false },
+  ),
+);
+
+export const ProfileWhere = t.Partial(
+  t.Recursive(
+    (Self) =>
+      t.Object(
+        {
+          AND: t.Union([Self, t.Array(Self, { additionalProperties: false })]),
+          NOT: t.Union([Self, t.Array(Self, { additionalProperties: false })]),
+          OR: t.Array(Self, { additionalProperties: false }),
+          id: t.String(),
+          userId: t.String(),
+          displayName: t.String(),
+          avatarUrl: t.String(),
+          createdAt: t.Date(),
+          updatedAt: t.Date(),
+        },
+        { additionalProperties: false },
+      ),
+    { $id: "Profile" },
+  ),
+);
+
+export const ProfileWhereUnique = t.Recursive(
+  (Self) =>
+    t.Intersect(
+      [
+        t.Partial(
+          t.Object(
+            { id: t.String(), userId: t.String() },
+            { additionalProperties: false },
+          ),
+          { additionalProperties: false },
+        ),
+        t.Union(
+          [t.Object({ id: t.String() }), t.Object({ userId: t.String() })],
+          { additionalProperties: false },
+        ),
+        t.Partial(
+          t.Object({
+            AND: t.Union([
+              Self,
+              t.Array(Self, { additionalProperties: false }),
+            ]),
+            NOT: t.Union([
+              Self,
+              t.Array(Self, { additionalProperties: false }),
+            ]),
+            OR: t.Array(Self, { additionalProperties: false }),
+          }),
+          { additionalProperties: false },
+        ),
+        t.Partial(
+          t.Object(
+            {
+              id: t.String(),
+              userId: t.String(),
+              displayName: t.String(),
+              avatarUrl: t.String(),
+              createdAt: t.Date(),
+              updatedAt: t.Date(),
+            },
+            { additionalProperties: false },
+          ),
+        ),
+      ],
+      { additionalProperties: false },
+    ),
+  { $id: "Profile" },
+);
+
+export const ProfileSelect = t.Partial(
+  t.Object(
+    {
+      id: t.Boolean(),
+      userId: t.Boolean(),
+      displayName: t.Boolean(),
+      avatarUrl: t.Boolean(),
+      createdAt: t.Boolean(),
+      updatedAt: t.Boolean(),
+      user: t.Boolean(),
+      progress: t.Boolean(),
+      achievements: t.Boolean(),
+      _count: t.Boolean(),
+    },
+    { additionalProperties: false },
+  ),
+);
+
+export const ProfileInclude = t.Partial(
+  t.Object(
+    {
+      user: t.Boolean(),
+      progress: t.Boolean(),
+      achievements: t.Boolean(),
+      _count: t.Boolean(),
+    },
+    { additionalProperties: false },
+  ),
+);
+
+export const ProfileOrderBy = t.Partial(
+  t.Object(
+    {
+      id: t.Union([t.Literal("asc"), t.Literal("desc")], {
+        additionalProperties: false,
+      }),
+      userId: t.Union([t.Literal("asc"), t.Literal("desc")], {
+        additionalProperties: false,
+      }),
+      displayName: t.Union([t.Literal("asc"), t.Literal("desc")], {
+        additionalProperties: false,
+      }),
+      avatarUrl: t.Union([t.Literal("asc"), t.Literal("desc")], {
+        additionalProperties: false,
+      }),
+      createdAt: t.Union([t.Literal("asc"), t.Literal("desc")], {
+        additionalProperties: false,
+      }),
+      updatedAt: t.Union([t.Literal("asc"), t.Literal("desc")], {
+        additionalProperties: false,
+      }),
+    },
+    { additionalProperties: false },
+  ),
+);
+
+export const Profile = t.Composite([ProfilePlain, ProfileRelations], {
+  additionalProperties: false,
+});
+
+export const ProfileInputCreate = t.Composite(
+  [ProfilePlainInputCreate, ProfileRelationsInputCreate],
+  { additionalProperties: false },
+);
+
+export const ProfileInputUpdate = t.Composite(
+  [ProfilePlainInputUpdate, ProfileRelationsInputUpdate],
+  { additionalProperties: false },
+);
