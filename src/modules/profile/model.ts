@@ -1,8 +1,8 @@
 import { t, UnwrapSchema } from "elysia";
-import { ProfilePlain, ProfileRelations } from "@/generated/prismabox/Profile";
+import { ProfilePlain } from "@/generated/prismabox/Profile";
 
 export const profileModels = {
-  profile: t.Composite([ProfilePlain, t.Pick(ProfileRelations, ["progress"])]),
+  profile: ProfilePlain,
   updateProfileBody: t.Object(
     {
       displayName: t.Optional(t.Nullable(t.String())),

@@ -7,7 +7,7 @@ type QuizProgressSource = {
   correctAnswers: number;
   questionOrderIds: unknown;
   answeredQuestionIds: unknown;
-  completedAt: Date | null;
+  finishedAt: Date | null;
 };
 
 type QuizListItemSource = {
@@ -42,7 +42,7 @@ export const toQuizProgress = (
         correctAnswers: progress.correctAnswers,
         questionOrderIds,
         answeredQuestionIds: toStringArray(progress.answeredQuestionIds),
-        completedAt: progress.completedAt?.toISOString() ?? null,
+        completedAt: progress.finishedAt?.toISOString() ?? null,
       }
     : null;
 

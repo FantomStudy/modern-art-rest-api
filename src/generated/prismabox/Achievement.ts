@@ -1,6 +1,8 @@
 import { t } from "elysia";
-import { __nullable__ } from "./__nullable__";
+
 import { __transformDate__ } from "./__transformDate__";
+
+import { __nullable__ } from "./__nullable__";
 
 export const AchievementPlain = t.Object(
   {
@@ -9,6 +11,19 @@ export const AchievementPlain = t.Object(
     name: t.String(),
     description: __nullable__(t.String()),
     iconUrl: __nullable__(t.String()),
+    category: __nullable__(t.String()),
+    rarity: __nullable__(t.String()),
+    ruleType: t.Union(
+      [
+        t.Literal("QUIZ_COMPLETIONS"),
+        t.Literal("QUIZ_PERFECT_SCORE"),
+        t.Literal("QUIZ_CORRECT_ANSWERS"),
+        t.Literal("QUIZ_SINGLE_COMPLETION"),
+      ],
+      { additionalProperties: false },
+    ),
+    ruleConfig: t.Any(),
+    xpReward: t.Integer(),
     isHidden: t.Boolean(),
     createdAt: t.Date(),
     updatedAt: t.Date(),
@@ -44,6 +59,19 @@ export const AchievementPlainInputCreate = t.Object(
     name: t.String(),
     description: t.Optional(__nullable__(t.String())),
     iconUrl: t.Optional(__nullable__(t.String())),
+    category: t.Optional(__nullable__(t.String())),
+    rarity: t.Optional(__nullable__(t.String())),
+    ruleType: t.Union(
+      [
+        t.Literal("QUIZ_COMPLETIONS"),
+        t.Literal("QUIZ_PERFECT_SCORE"),
+        t.Literal("QUIZ_CORRECT_ANSWERS"),
+        t.Literal("QUIZ_SINGLE_COMPLETION"),
+      ],
+      { additionalProperties: false },
+    ),
+    ruleConfig: t.Any(),
+    xpReward: t.Optional(t.Integer()),
     isHidden: t.Optional(t.Boolean()),
   },
   { additionalProperties: false },
@@ -55,6 +83,21 @@ export const AchievementPlainInputUpdate = t.Object(
     name: t.Optional(t.String()),
     description: t.Optional(__nullable__(t.String())),
     iconUrl: t.Optional(__nullable__(t.String())),
+    category: t.Optional(__nullable__(t.String())),
+    rarity: t.Optional(__nullable__(t.String())),
+    ruleType: t.Optional(
+      t.Union(
+        [
+          t.Literal("QUIZ_COMPLETIONS"),
+          t.Literal("QUIZ_PERFECT_SCORE"),
+          t.Literal("QUIZ_CORRECT_ANSWERS"),
+          t.Literal("QUIZ_SINGLE_COMPLETION"),
+        ],
+        { additionalProperties: false },
+      ),
+    ),
+    ruleConfig: t.Optional(t.Any()),
+    xpReward: t.Optional(t.Integer()),
     isHidden: t.Optional(t.Boolean()),
   },
   { additionalProperties: false },
@@ -128,6 +171,19 @@ export const AchievementWhere = t.Partial(
           name: t.String(),
           description: t.String(),
           iconUrl: t.String(),
+          category: t.String(),
+          rarity: t.String(),
+          ruleType: t.Union(
+            [
+              t.Literal("QUIZ_COMPLETIONS"),
+              t.Literal("QUIZ_PERFECT_SCORE"),
+              t.Literal("QUIZ_CORRECT_ANSWERS"),
+              t.Literal("QUIZ_SINGLE_COMPLETION"),
+            ],
+            { additionalProperties: false },
+          ),
+          ruleConfig: t.Any(),
+          xpReward: t.Integer(),
           isHidden: t.Boolean(),
           createdAt: t.Date(),
           updatedAt: t.Date(),
@@ -142,16 +198,27 @@ export const AchievementWhereUnique = t.Recursive(
   (Self) =>
     t.Intersect(
       [
-        t.Partial(t.Object({ id: t.String(), code: t.String() }, { additionalProperties: false }), {
-          additionalProperties: false,
-        }),
-        t.Union([t.Object({ id: t.String() }), t.Object({ code: t.String() })], {
-          additionalProperties: false,
-        }),
+        t.Partial(
+          t.Object(
+            { id: t.String(), code: t.String() },
+            { additionalProperties: false },
+          ),
+          { additionalProperties: false },
+        ),
+        t.Union(
+          [t.Object({ id: t.String() }), t.Object({ code: t.String() })],
+          { additionalProperties: false },
+        ),
         t.Partial(
           t.Object({
-            AND: t.Union([Self, t.Array(Self, { additionalProperties: false })]),
-            NOT: t.Union([Self, t.Array(Self, { additionalProperties: false })]),
+            AND: t.Union([
+              Self,
+              t.Array(Self, { additionalProperties: false }),
+            ]),
+            NOT: t.Union([
+              Self,
+              t.Array(Self, { additionalProperties: false }),
+            ]),
             OR: t.Array(Self, { additionalProperties: false }),
           }),
           { additionalProperties: false },
@@ -164,6 +231,19 @@ export const AchievementWhereUnique = t.Recursive(
               name: t.String(),
               description: t.String(),
               iconUrl: t.String(),
+              category: t.String(),
+              rarity: t.String(),
+              ruleType: t.Union(
+                [
+                  t.Literal("QUIZ_COMPLETIONS"),
+                  t.Literal("QUIZ_PERFECT_SCORE"),
+                  t.Literal("QUIZ_CORRECT_ANSWERS"),
+                  t.Literal("QUIZ_SINGLE_COMPLETION"),
+                ],
+                { additionalProperties: false },
+              ),
+              ruleConfig: t.Any(),
+              xpReward: t.Integer(),
               isHidden: t.Boolean(),
               createdAt: t.Date(),
               updatedAt: t.Date(),
@@ -185,6 +265,11 @@ export const AchievementSelect = t.Partial(
       name: t.Boolean(),
       description: t.Boolean(),
       iconUrl: t.Boolean(),
+      category: t.Boolean(),
+      rarity: t.Boolean(),
+      ruleType: t.Boolean(),
+      ruleConfig: t.Boolean(),
+      xpReward: t.Boolean(),
       isHidden: t.Boolean(),
       createdAt: t.Boolean(),
       updatedAt: t.Boolean(),
@@ -196,7 +281,10 @@ export const AchievementSelect = t.Partial(
 );
 
 export const AchievementInclude = t.Partial(
-  t.Object({ users: t.Boolean(), _count: t.Boolean() }, { additionalProperties: false }),
+  t.Object(
+    { ruleType: t.Boolean(), users: t.Boolean(), _count: t.Boolean() },
+    { additionalProperties: false },
+  ),
 );
 
 export const AchievementOrderBy = t.Partial(
@@ -217,6 +305,18 @@ export const AchievementOrderBy = t.Partial(
       iconUrl: t.Union([t.Literal("asc"), t.Literal("desc")], {
         additionalProperties: false,
       }),
+      category: t.Union([t.Literal("asc"), t.Literal("desc")], {
+        additionalProperties: false,
+      }),
+      rarity: t.Union([t.Literal("asc"), t.Literal("desc")], {
+        additionalProperties: false,
+      }),
+      ruleConfig: t.Union([t.Literal("asc"), t.Literal("desc")], {
+        additionalProperties: false,
+      }),
+      xpReward: t.Union([t.Literal("asc"), t.Literal("desc")], {
+        additionalProperties: false,
+      }),
       isHidden: t.Union([t.Literal("asc"), t.Literal("desc")], {
         additionalProperties: false,
       }),
@@ -231,9 +331,10 @@ export const AchievementOrderBy = t.Partial(
   ),
 );
 
-export const Achievement = t.Composite([AchievementPlain, AchievementRelations], {
-  additionalProperties: false,
-});
+export const Achievement = t.Composite(
+  [AchievementPlain, AchievementRelations],
+  { additionalProperties: false },
+);
 
 export const AchievementInputCreate = t.Composite(
   [AchievementPlainInputCreate, AchievementRelationsInputCreate],

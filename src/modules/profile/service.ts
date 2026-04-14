@@ -1,22 +1,23 @@
 import { status } from "elysia";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { ERROR_CODES } from "@/lib/http";
 import { s3Storage } from "@/lib/s3";
 import { uploadAvatar } from "./avatar";
 import { ProfileModels, UpdateProfileBody } from "./model";
 
-const profileInclude = {
-  progress: true,
-} as const;
+const profileInclude = {} as const;
 
 const withAvatarUrl = <T extends { avatarUrl: string | null }>(profile: T) => ({
   ...profile,
   avatarUrl: s3Storage.resolvePublicUrl(profile.avatarUrl),
 });
 
+type DbClient = typeof prisma | Prisma.TransactionClient;
+
 export abstract class ProfileService {
-  static async getProfile(userId: string) {
-    const profile = await prisma.profile.findUnique({
+  static async getProfile(userId: string, client: DbClient = prisma) {
+    const profile = await client.profile.findUnique({
       where: { userId },
       include: profileInclude,
     });
@@ -60,20 +61,10 @@ export abstract class ProfileService {
         where: { userId },
         create: {
           userId,
+          xp: 0,
           ...data,
         },
         update: data,
-      });
-
-      await tx.userProgress.upsert({
-        where: {
-          profileId: profile.id,
-        },
-        create: {
-          profileId: profile.id,
-          xp: 0,
-        },
-        update: {},
       });
 
       const updatedProfile = await tx.profile.findUniqueOrThrow({

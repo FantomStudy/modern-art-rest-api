@@ -1,4 +1,5 @@
 import { t, type UnwrapSchema } from "elysia";
+import { progressModels } from "../progress/model";
 
 const QuizProgress = t.Object({
   currentQuestionIndex: t.Integer(),
@@ -64,8 +65,34 @@ const QuizAnswerResult = t.Object({
   nextQuestionIndex: t.Integer(),
   answeredQuestionIds: t.Array(t.String()),
   progress: QuizProgress,
+  completionResult: t.Nullable(
+    t.Object({
+      attemptId: t.String(),
+      quizId: t.String(),
+      score: t.Integer(),
+      totalQuestions: t.Integer(),
+      correctAnswers: t.Integer(),
+      wrongAnswers: t.Integer(),
+      accuracyPercent: t.Integer(),
+      completedAt: t.String({ format: "date-time" }),
+      rewards: progressModels.RewardSummary,
+    }),
+  ),
 });
 export type QuizAnswerResult = UnwrapSchema<typeof QuizAnswerResult>;
+
+const QuizCompletionResult = t.Object({
+  attemptId: t.String(),
+  quizId: t.String(),
+  score: t.Integer(),
+  totalQuestions: t.Integer(),
+  correctAnswers: t.Integer(),
+  wrongAnswers: t.Integer(),
+  accuracyPercent: t.Integer(),
+  completedAt: t.String({ format: "date-time" }),
+  rewards: progressModels.RewardSummary,
+});
+export type QuizCompletionResult = UnwrapSchema<typeof QuizCompletionResult>;
 
 export const QuizModels = {
   QuizProgress,
@@ -74,5 +101,6 @@ export const QuizModels = {
   QuizDetail,
   QuizAnswerSubmit,
   QuizAnswerResult,
+  QuizCompletionResult,
   QuizList: t.Array(QuizSummary),
 } as const;

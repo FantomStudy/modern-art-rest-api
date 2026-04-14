@@ -130,6 +130,69 @@ const quizSeed = {
   ],
 };
 
+const achievementSeeds = [
+  {
+    code: "QUIZ_FIRST_COMPLETION",
+    name: "Первый шаг",
+    description: "Завершите свою первую викторину.",
+    iconUrl: null,
+    category: "quiz",
+    rarity: "common",
+    ruleType: "QUIZ_COMPLETIONS" as const,
+    ruleConfig: { minCompletions: 1 },
+    xpReward: 25,
+    isHidden: false,
+  },
+  {
+    code: "QUIZ_PERFECT_SCORE",
+    name: "Без ошибок",
+    description: "Получите 100% в любой викторине.",
+    iconUrl: null,
+    category: "quiz",
+    rarity: "rare",
+    ruleType: "QUIZ_PERFECT_SCORE" as const,
+    ruleConfig: {},
+    xpReward: 50,
+    isHidden: false,
+  },
+  {
+    code: "QUIZ_MASTER_MAIN",
+    name: "Мастер M'ART",
+    description: "Пройдите основную викторину M'ART без ошибок.",
+    iconUrl: null,
+    category: "quiz",
+    rarity: "epic",
+    ruleType: "QUIZ_SINGLE_COMPLETION" as const,
+    ruleConfig: { quizSlug: "mart-main-quiz", minCorrectAnswers: 10 },
+    xpReward: 75,
+    isHidden: false,
+  },
+  {
+    code: "QUIZ_COMPLETIONS_5",
+    name: "Постоянный посетитель",
+    description: "Завершите 5 викторин.",
+    iconUrl: null,
+    category: "quiz",
+    rarity: "rare",
+    ruleType: "QUIZ_COMPLETIONS" as const,
+    ruleConfig: { minCompletions: 5 },
+    xpReward: 40,
+    isHidden: false,
+  },
+  {
+    code: "QUIZ_CORRECT_ANSWERS_25",
+    name: "Знаток коллекции",
+    description: "Дайте 25 правильных ответов суммарно.",
+    iconUrl: null,
+    category: "quiz",
+    rarity: "rare",
+    ruleType: "QUIZ_CORRECT_ANSWERS" as const,
+    ruleConfig: { minCorrectAnswers: 25 },
+    xpReward: 40,
+    isHidden: false,
+  },
+];
+
 const main = async () => {
   await prisma.$transaction(async (tx) => {
     const quiz = await tx.quiz.upsert({
@@ -182,9 +245,27 @@ const main = async () => {
         },
       });
     }
+
+    for (const achievement of achievementSeeds) {
+      await tx.achievement.upsert({
+        where: { code: achievement.code },
+        create: achievement,
+        update: {
+          name: achievement.name,
+          description: achievement.description,
+          iconUrl: achievement.iconUrl,
+          category: achievement.category,
+          rarity: achievement.rarity,
+          ruleType: achievement.ruleType,
+          ruleConfig: achievement.ruleConfig,
+          xpReward: achievement.xpReward,
+          isHidden: achievement.isHidden,
+        },
+      });
+    }
   });
 
-  console.log(`Seeded quiz: ${quizSeed.slug}`);
+  console.log(`Seeded quiz and achievements: ${quizSeed.slug}`);
 };
 
 main()

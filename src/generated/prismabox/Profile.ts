@@ -1,6 +1,8 @@
 import { t } from "elysia";
-import { __nullable__ } from "./__nullable__";
+
 import { __transformDate__ } from "./__transformDate__";
+
+import { __nullable__ } from "./__nullable__";
 
 export const ProfilePlain = t.Object(
   {
@@ -8,6 +10,7 @@ export const ProfilePlain = t.Object(
     userId: t.String(),
     displayName: __nullable__(t.String()),
     avatarUrl: __nullable__(t.String()),
+    xp: t.Integer(),
     createdAt: t.Date(),
     updatedAt: t.Date(),
   },
@@ -28,18 +31,6 @@ export const ProfileRelations = t.Object(
       },
       { additionalProperties: false },
     ),
-    progress: __nullable__(
-      t.Object(
-        {
-          id: t.String(),
-          profileId: t.String(),
-          xp: t.Integer(),
-          createdAt: t.Date(),
-          updatedAt: t.Date(),
-        },
-        { additionalProperties: false },
-      ),
-    ),
     achievements: t.Array(
       t.Object(
         {
@@ -56,19 +47,60 @@ export const ProfileRelations = t.Object(
       ),
       { additionalProperties: false },
     ),
-    quizProgress: t.Array(
+    quizAttempts: t.Array(
       t.Object(
         {
           id: t.String(),
           profileId: t.String(),
           quizId: t.String(),
+          status: t.Union(
+            [
+              t.Literal("IN_PROGRESS"),
+              t.Literal("COMPLETED"),
+              t.Literal("ABANDONED"),
+            ],
+            { additionalProperties: false },
+          ),
           currentQuestionIndex: t.Integer(),
+          totalQuestions: t.Integer(),
           correctAnswers: t.Integer(),
+          wrongAnswers: t.Integer(),
+          score: t.Integer(),
+          accuracyPercent: t.Integer(),
           questionOrderIds: __nullable__(t.Any()),
           answeredQuestionIds: __nullable__(t.Any()),
-          completedAt: __nullable__(t.Date()),
+          startedAt: t.Date(),
+          finishedAt: __nullable__(t.Date()),
           createdAt: t.Date(),
           updatedAt: t.Date(),
+        },
+        { additionalProperties: false },
+      ),
+      { additionalProperties: false },
+    ),
+    progressEvents: t.Array(
+      t.Object(
+        {
+          id: t.String(),
+          profileId: t.String(),
+          sourceType: t.Union(
+            [
+              t.Literal("QUIZ_ATTEMPT"),
+              t.Literal("EXHIBIT_VIEW"),
+              t.Literal("DAILY_LOGIN"),
+              t.Literal("ARTWORK_CREATED"),
+            ],
+            { additionalProperties: false },
+          ),
+          sourceId: t.String(),
+          eventType: t.Union(
+            [t.Literal("QUIZ_COMPLETED"), t.Literal("ACHIEVEMENT_UNLOCKED")],
+            { additionalProperties: false },
+          ),
+          xpDelta: t.Integer(),
+          payload: __nullable__(t.Any()),
+          idempotencyKey: t.String(),
+          createdAt: t.Date(),
         },
         { additionalProperties: false },
       ),
@@ -82,6 +114,7 @@ export const ProfilePlainInputCreate = t.Object(
   {
     displayName: t.Optional(__nullable__(t.String())),
     avatarUrl: t.Optional(__nullable__(t.String())),
+    xp: t.Optional(t.Integer()),
   },
   { additionalProperties: false },
 );
@@ -90,6 +123,7 @@ export const ProfilePlainInputUpdate = t.Object(
   {
     displayName: t.Optional(__nullable__(t.String())),
     avatarUrl: t.Optional(__nullable__(t.String())),
+    xp: t.Optional(t.Integer()),
   },
   { additionalProperties: false },
 );
@@ -107,19 +141,6 @@ export const ProfileRelationsInputCreate = t.Object(
       },
       { additionalProperties: false },
     ),
-    progress: t.Optional(
-      t.Object(
-        {
-          connect: t.Object(
-            {
-              id: t.String({ additionalProperties: false }),
-            },
-            { additionalProperties: false },
-          ),
-        },
-        { additionalProperties: false },
-      ),
-    ),
     achievements: t.Optional(
       t.Object(
         {
@@ -136,7 +157,23 @@ export const ProfileRelationsInputCreate = t.Object(
         { additionalProperties: false },
       ),
     ),
-    quizProgress: t.Optional(
+    quizAttempts: t.Optional(
+      t.Object(
+        {
+          connect: t.Array(
+            t.Object(
+              {
+                id: t.String({ additionalProperties: false }),
+              },
+              { additionalProperties: false },
+            ),
+            { additionalProperties: false },
+          ),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+    progressEvents: t.Optional(
       t.Object(
         {
           connect: t.Array(
@@ -170,20 +207,6 @@ export const ProfileRelationsInputUpdate = t.Partial(
         },
         { additionalProperties: false },
       ),
-      progress: t.Partial(
-        t.Object(
-          {
-            connect: t.Object(
-              {
-                id: t.String({ additionalProperties: false }),
-              },
-              { additionalProperties: false },
-            ),
-            disconnect: t.Boolean(),
-          },
-          { additionalProperties: false },
-        ),
-      ),
       achievements: t.Partial(
         t.Object(
           {
@@ -209,7 +232,32 @@ export const ProfileRelationsInputUpdate = t.Partial(
           { additionalProperties: false },
         ),
       ),
-      quizProgress: t.Partial(
+      quizAttempts: t.Partial(
+        t.Object(
+          {
+            connect: t.Array(
+              t.Object(
+                {
+                  id: t.String({ additionalProperties: false }),
+                },
+                { additionalProperties: false },
+              ),
+              { additionalProperties: false },
+            ),
+            disconnect: t.Array(
+              t.Object(
+                {
+                  id: t.String({ additionalProperties: false }),
+                },
+                { additionalProperties: false },
+              ),
+              { additionalProperties: false },
+            ),
+          },
+          { additionalProperties: false },
+        ),
+      ),
+      progressEvents: t.Partial(
         t.Object(
           {
             connect: t.Array(
@@ -251,6 +299,7 @@ export const ProfileWhere = t.Partial(
           userId: t.String(),
           displayName: t.String(),
           avatarUrl: t.String(),
+          xp: t.Integer(),
           createdAt: t.Date(),
           updatedAt: t.Date(),
         },
@@ -265,16 +314,26 @@ export const ProfileWhereUnique = t.Recursive(
     t.Intersect(
       [
         t.Partial(
-          t.Object({ id: t.String(), userId: t.String() }, { additionalProperties: false }),
+          t.Object(
+            { id: t.String(), userId: t.String() },
+            { additionalProperties: false },
+          ),
           { additionalProperties: false },
         ),
-        t.Union([t.Object({ id: t.String() }), t.Object({ userId: t.String() })], {
-          additionalProperties: false,
-        }),
+        t.Union(
+          [t.Object({ id: t.String() }), t.Object({ userId: t.String() })],
+          { additionalProperties: false },
+        ),
         t.Partial(
           t.Object({
-            AND: t.Union([Self, t.Array(Self, { additionalProperties: false })]),
-            NOT: t.Union([Self, t.Array(Self, { additionalProperties: false })]),
+            AND: t.Union([
+              Self,
+              t.Array(Self, { additionalProperties: false }),
+            ]),
+            NOT: t.Union([
+              Self,
+              t.Array(Self, { additionalProperties: false }),
+            ]),
             OR: t.Array(Self, { additionalProperties: false }),
           }),
           { additionalProperties: false },
@@ -286,6 +345,7 @@ export const ProfileWhereUnique = t.Recursive(
               userId: t.String(),
               displayName: t.String(),
               avatarUrl: t.String(),
+              xp: t.Integer(),
               createdAt: t.Date(),
               updatedAt: t.Date(),
             },
@@ -305,12 +365,13 @@ export const ProfileSelect = t.Partial(
       userId: t.Boolean(),
       displayName: t.Boolean(),
       avatarUrl: t.Boolean(),
+      xp: t.Boolean(),
       createdAt: t.Boolean(),
       updatedAt: t.Boolean(),
       user: t.Boolean(),
-      progress: t.Boolean(),
       achievements: t.Boolean(),
-      quizProgress: t.Boolean(),
+      quizAttempts: t.Boolean(),
+      progressEvents: t.Boolean(),
       _count: t.Boolean(),
     },
     { additionalProperties: false },
@@ -321,9 +382,9 @@ export const ProfileInclude = t.Partial(
   t.Object(
     {
       user: t.Boolean(),
-      progress: t.Boolean(),
       achievements: t.Boolean(),
-      quizProgress: t.Boolean(),
+      quizAttempts: t.Boolean(),
+      progressEvents: t.Boolean(),
       _count: t.Boolean(),
     },
     { additionalProperties: false },
@@ -343,6 +404,9 @@ export const ProfileOrderBy = t.Partial(
         additionalProperties: false,
       }),
       avatarUrl: t.Union([t.Literal("asc"), t.Literal("desc")], {
+        additionalProperties: false,
+      }),
+      xp: t.Union([t.Literal("asc"), t.Literal("desc")], {
         additionalProperties: false,
       }),
       createdAt: t.Union([t.Literal("asc"), t.Literal("desc")], {

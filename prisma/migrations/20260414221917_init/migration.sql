@@ -4,6 +4,18 @@ CREATE TYPE "QuizType" AS ENUM ('MULTIPLE_CHOICE', 'YES_NO');
 -- CreateEnum
 CREATE TYPE "QuizStatus" AS ENUM ('DRAFT', 'PUBLISHED', 'ARCHIVED');
 
+-- CreateEnum
+CREATE TYPE "QuizAttemptStatus" AS ENUM ('IN_PROGRESS', 'COMPLETED', 'ABANDONED');
+
+-- CreateEnum
+CREATE TYPE "ProgressEventSourceType" AS ENUM ('QUIZ_ATTEMPT', 'EXHIBIT_VIEW', 'DAILY_LOGIN', 'ARTWORK_CREATED');
+
+-- CreateEnum
+CREATE TYPE "ProgressEventType" AS ENUM ('QUIZ_COMPLETED', 'ACHIEVEMENT_UNLOCKED');
+
+-- CreateEnum
+CREATE TYPE "AchievementRuleType" AS ENUM ('QUIZ_COMPLETIONS', 'QUIZ_PERFECT_SCORE', 'QUIZ_CORRECT_ANSWERS', 'QUIZ_SINGLE_COMPLETION');
+
 -- CreateTable
 CREATE TABLE "user" (
     "id" TEXT NOT NULL,
@@ -23,21 +35,11 @@ CREATE TABLE "profile" (
     "userId" TEXT NOT NULL,
     "displayName" TEXT,
     "avatarUrl" TEXT,
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(3) NOT NULL,
-
-    CONSTRAINT "profile_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "user_progress" (
-    "id" TEXT NOT NULL,
-    "profileId" TEXT NOT NULL,
     "xp" INTEGER NOT NULL DEFAULT 0,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
-    CONSTRAINT "user_progress_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "profile_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -94,19 +96,52 @@ CREATE TABLE "quiz_image" (
 );
 
 -- CreateTable
-CREATE TABLE "user_quiz_progress" (
+CREATE TABLE "quiz_attempt" (
     "id" TEXT NOT NULL,
     "profileId" TEXT NOT NULL,
     "quizId" TEXT NOT NULL,
+    "status" "QuizAttemptStatus" NOT NULL DEFAULT 'IN_PROGRESS',
     "currentQuestionIndex" INTEGER NOT NULL DEFAULT 0,
+    "totalQuestions" INTEGER NOT NULL,
     "correctAnswers" INTEGER NOT NULL DEFAULT 0,
+    "wrongAnswers" INTEGER NOT NULL DEFAULT 0,
+    "score" INTEGER NOT NULL DEFAULT 0,
+    "accuracyPercent" INTEGER NOT NULL DEFAULT 0,
     "questionOrderIds" JSONB,
     "answeredQuestionIds" JSONB,
-    "completedAt" TIMESTAMP(3),
+    "startedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "finishedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
 
-    CONSTRAINT "user_quiz_progress_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "quiz_attempt_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "quiz_attempt_answer" (
+    "id" TEXT NOT NULL,
+    "attemptId" TEXT NOT NULL,
+    "questionId" TEXT NOT NULL,
+    "selectedAnswerId" TEXT NOT NULL,
+    "isCorrect" BOOLEAN NOT NULL,
+    "answeredAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "quiz_attempt_answer_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "progress_event" (
+    "id" TEXT NOT NULL,
+    "profileId" TEXT NOT NULL,
+    "sourceType" "ProgressEventSourceType" NOT NULL,
+    "sourceId" TEXT NOT NULL,
+    "eventType" "ProgressEventType" NOT NULL,
+    "xpDelta" INTEGER NOT NULL DEFAULT 0,
+    "payload" JSONB,
+    "idempotencyKey" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "progress_event_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -116,6 +151,11 @@ CREATE TABLE "achievement" (
     "name" TEXT NOT NULL,
     "description" TEXT,
     "iconUrl" TEXT,
+    "category" TEXT,
+    "rarity" TEXT,
+    "ruleType" "AchievementRuleType" NOT NULL,
+    "ruleConfig" JSONB NOT NULL,
+    "xpReward" INTEGER NOT NULL DEFAULT 0,
     "isHidden" BOOLEAN NOT NULL DEFAULT false,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -192,12 +232,6 @@ CREATE UNIQUE INDEX "profile_userId_key" ON "profile"("userId");
 CREATE INDEX "profile_userId_idx" ON "profile"("userId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "user_progress_profileId_key" ON "user_progress"("profileId");
-
--- CreateIndex
-CREATE INDEX "user_progress_profileId_idx" ON "user_progress"("profileId");
-
--- CreateIndex
 CREATE UNIQUE INDEX "quiz_slug_key" ON "quiz"("slug");
 
 -- CreateIndex
@@ -213,13 +247,28 @@ CREATE UNIQUE INDEX "quiz_answer_questionId_orderIndex_key" ON "quiz_answer"("qu
 CREATE INDEX "quiz_image_quizId_idx" ON "quiz_image"("quizId");
 
 -- CreateIndex
-CREATE INDEX "user_quiz_progress_profileId_idx" ON "user_quiz_progress"("profileId");
+CREATE INDEX "quiz_attempt_profileId_quizId_createdAt_idx" ON "quiz_attempt"("profileId", "quizId", "createdAt" DESC);
 
 -- CreateIndex
-CREATE INDEX "user_quiz_progress_quizId_idx" ON "user_quiz_progress"("quizId");
+CREATE INDEX "quiz_attempt_profileId_quizId_status_idx" ON "quiz_attempt"("profileId", "quizId", "status");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "user_quiz_progress_profileId_quizId_key" ON "user_quiz_progress"("profileId", "quizId");
+CREATE INDEX "quiz_attempt_quizId_idx" ON "quiz_attempt"("quizId");
+
+-- CreateIndex
+CREATE INDEX "quiz_attempt_answer_attemptId_idx" ON "quiz_attempt_answer"("attemptId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "quiz_attempt_answer_attemptId_questionId_key" ON "quiz_attempt_answer"("attemptId", "questionId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "progress_event_idempotencyKey_key" ON "progress_event"("idempotencyKey");
+
+-- CreateIndex
+CREATE INDEX "progress_event_profileId_createdAt_idx" ON "progress_event"("profileId", "createdAt");
+
+-- CreateIndex
+CREATE INDEX "progress_event_sourceType_sourceId_idx" ON "progress_event"("sourceType", "sourceId");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "achievement_code_key" ON "achievement"("code");
@@ -252,9 +301,6 @@ CREATE INDEX "verification_identifier_idx" ON "verification"("identifier");
 ALTER TABLE "profile" ADD CONSTRAINT "profile_userId_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "user_progress" ADD CONSTRAINT "user_progress_profileId_fkey" FOREIGN KEY ("profileId") REFERENCES "profile"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
 ALTER TABLE "quiz_question" ADD CONSTRAINT "quiz_question_quizId_fkey" FOREIGN KEY ("quizId") REFERENCES "quiz"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
@@ -264,10 +310,16 @@ ALTER TABLE "quiz_answer" ADD CONSTRAINT "quiz_answer_questionId_fkey" FOREIGN K
 ALTER TABLE "quiz_image" ADD CONSTRAINT "quiz_image_quizId_fkey" FOREIGN KEY ("quizId") REFERENCES "quiz"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "user_quiz_progress" ADD CONSTRAINT "user_quiz_progress_profileId_fkey" FOREIGN KEY ("profileId") REFERENCES "profile"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "quiz_attempt" ADD CONSTRAINT "quiz_attempt_profileId_fkey" FOREIGN KEY ("profileId") REFERENCES "profile"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "user_quiz_progress" ADD CONSTRAINT "user_quiz_progress_quizId_fkey" FOREIGN KEY ("quizId") REFERENCES "quiz"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "quiz_attempt" ADD CONSTRAINT "quiz_attempt_quizId_fkey" FOREIGN KEY ("quizId") REFERENCES "quiz"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "quiz_attempt_answer" ADD CONSTRAINT "quiz_attempt_answer_attemptId_fkey" FOREIGN KEY ("attemptId") REFERENCES "quiz_attempt"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "progress_event" ADD CONSTRAINT "progress_event_profileId_fkey" FOREIGN KEY ("profileId") REFERENCES "profile"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "user_achievement" ADD CONSTRAINT "user_achievement_profileId_fkey" FOREIGN KEY ("profileId") REFERENCES "profile"("id") ON DELETE CASCADE ON UPDATE CASCADE;

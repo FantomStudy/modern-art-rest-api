@@ -32,31 +32,20 @@ model User {
 }
 
 model Profile {
-  id             String   @id @default(cuid())
-  userId         String   @unique
+  id             String          @id @default(cuid())
+  userId         String          @unique
   displayName    String?
   avatarUrl      String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  progress       UserProgress?
+  xp             Int             @default(0)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   achievements   UserAchievement[]
-  quizProgress   UserQuizProgress[]
+  quizAttempts   QuizAttempt[]
+  progressEvents ProgressEvent[]
 
   @@index([userId])
   @@map("profile")
-}
-
-model UserProgress {
-  id        String   @id @default(cuid())
-  profileId String   @unique
-  xp        Int      @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
-
-  @@index([profileId])
-  @@map("user_progress")
 }
 
 enum QuizType {
@@ -82,7 +71,7 @@ model Quiz {
   updatedAt       DateTime           @updatedAt
   questions       QuizQuestion[]
   imagePool       QuizImage[]
-  userProgress    UserQuizProgress[]
+  attempts        QuizAttempt[]
 
   @@map("quiz")
 }
@@ -130,35 +119,103 @@ model QuizImage {
   @@map("quiz_image")
 }
 
-model UserQuizProgress {
-  id                 String    @id @default(cuid())
-  profileId          String
-  quizId             String
-  currentQuestionIndex Int     @default(0)
-  correctAnswers     Int       @default(0)
-  questionOrderIds   Json?
-  answeredQuestionIds Json?
-  completedAt        DateTime?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
-  profile            Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
-  quiz               Quiz      @relation(fields: [quizId], references: [id], onDelete: Cascade)
+enum QuizAttemptStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
 
-  @@unique([profileId, quizId])
-  @@index([profileId])
+model QuizAttempt {
+  id                   String            @id @default(cuid())
+  profileId            String
+  quizId               String
+  status               QuizAttemptStatus @default(IN_PROGRESS)
+  currentQuestionIndex Int               @default(0)
+  totalQuestions       Int
+  correctAnswers       Int               @default(0)
+  wrongAnswers         Int               @default(0)
+  score                Int               @default(0)
+  accuracyPercent      Int               @default(0)
+  questionOrderIds     Json?
+  answeredQuestionIds  Json?
+  startedAt            DateTime          @default(now())
+  finishedAt           DateTime?
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  profile              Profile           @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  quiz                 Quiz              @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  answers              QuizAttemptAnswer[]
+
+  @@index([profileId, quizId, createdAt(sort: Desc)])
+  @@index([profileId, quizId, status])
   @@index([quizId])
-  @@map("user_quiz_progress")
+  @@map("quiz_attempt")
+}
+
+model QuizAttemptAnswer {
+  id               String      @id @default(cuid())
+  attemptId        String
+  questionId       String
+  selectedAnswerId String
+  isCorrect        Boolean
+  answeredAt       DateTime    @default(now())
+  attempt          QuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+  @@map("quiz_attempt_answer")
+}
+
+enum ProgressEventSourceType {
+  QUIZ_ATTEMPT
+  EXHIBIT_VIEW
+  DAILY_LOGIN
+  ARTWORK_CREATED
+}
+
+enum ProgressEventType {
+  QUIZ_COMPLETED
+  ACHIEVEMENT_UNLOCKED
+}
+
+model ProgressEvent {
+  id             String                  @id @default(cuid())
+  profileId      String
+  sourceType     ProgressEventSourceType
+  sourceId       String
+  eventType      ProgressEventType
+  xpDelta        Int                     @default(0)
+  payload        Json?
+  idempotencyKey String                  @unique
+  createdAt      DateTime                @default(now())
+  profile        Profile                 @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, createdAt])
+  @@index([sourceType, sourceId])
+  @@map("progress_event")
+}
+
+enum AchievementRuleType {
+  QUIZ_COMPLETIONS
+  QUIZ_PERFECT_SCORE
+  QUIZ_CORRECT_ANSWERS
+  QUIZ_SINGLE_COMPLETION
 }
 
 model Achievement {
-  id          String            @id @default(cuid())
-  code        String            @unique
+  id          String              @id @default(cuid())
+  code        String              @unique
   name        String
   description String?
   iconUrl     String?
-  isHidden    Boolean           @default(false)
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+  category    String?
+  rarity      String?
+  ruleType    AchievementRuleType
+  ruleConfig  Json
+  xpReward    Int                 @default(0)
+  isHidden    Boolean             @default(false)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
   users       UserAchievement[]
 
   @@map("achievement")

@@ -2,8 +2,12 @@ import { status } from "elysia";
 import { prisma } from "@/lib/db";
 import { ERROR_CODES } from "@/lib/http";
 import { ProfileService } from "../profile/service";
+import { getLevelByXp } from "../progress/level";
+import type { RewardSummary } from "../progress/model";
+import { RewardService } from "../rewards/reward.service";
 import { toQuizDetail, toQuizProgress, toQuizSummary } from "./mapper";
 import type { QuizAnswerResult } from "./model";
+import { toQuizCompletionResult } from "./result.mapper";
 import { shuffle, toStringArray } from "./utils";
 
 const publishedQuizInclude = {
@@ -20,8 +24,11 @@ const publishedQuizInclude = {
 } as const;
 
 type QuizProgressRecord = {
+  currentQuestionIndex: number;
+  correctAnswers: number;
   questionOrderIds: unknown;
   answeredQuestionIds: unknown;
+  finishedAt: Date | null;
 };
 
 const getProfileOrFail = (userId: string) => ProfileService.getProfile(userId);
@@ -103,11 +110,83 @@ const getAnswerPairOrFail = <
   return { selectedAnswer, correctAnswer };
 };
 
+const getCompletionRewards = async (
+  profileId: string,
+  attemptId: string,
+): Promise<RewardSummary> => {
+  const attemptEvents = await prisma.progressEvent.findMany({
+    where: {
+      profileId,
+      sourceType: "QUIZ_ATTEMPT",
+      sourceId: attemptId,
+    },
+    orderBy: { createdAt: "asc" },
+  });
+
+  const profile = await prisma.profile.findUniqueOrThrow({
+    where: { id: profileId },
+  });
+
+  const quizCompletedEvent = attemptEvents.find((event) => event.eventType === "QUIZ_COMPLETED");
+  const achievementEvents = attemptEvents.filter(
+    (event) => event.eventType === "ACHIEVEMENT_UNLOCKED",
+  );
+  const gainedXp = attemptEvents.reduce((total, event) => total + event.xpDelta, 0);
+
+  const unlockedAchievements = achievementEvents.flatMap((event) => {
+    if (!event.payload || typeof event.payload !== "object" || Array.isArray(event.payload)) {
+      return [];
+    }
+
+    const payload = event.payload as Record<string, unknown>;
+    const achievementId = typeof payload.achievementId === "string" ? payload.achievementId : null;
+    const achievementCode =
+      typeof payload.achievementCode === "string" ? payload.achievementCode : null;
+    const achievementName =
+      typeof payload.achievementName === "string" ? payload.achievementName : null;
+
+    if (!achievementId || !achievementCode || !achievementName) {
+      return [];
+    }
+
+    return [
+      {
+        id: achievementId,
+        code: achievementCode,
+        name: achievementName,
+        description: null,
+        iconUrl: null,
+        category: "quiz",
+        rarity: null,
+        unlockedAt: event.createdAt.toISOString(),
+        progress: 100,
+      },
+    ];
+  });
+
+  const previousLevel =
+    quizCompletedEvent?.payload &&
+    typeof quizCompletedEvent.payload === "object" &&
+    !Array.isArray(quizCompletedEvent.payload) &&
+    typeof (quizCompletedEvent.payload as Record<string, unknown>).previousLevel === "number"
+      ? ((quizCompletedEvent.payload as Record<string, unknown>).previousLevel as number)
+      : getLevelByXp(profile.xp);
+
+  return {
+    gainedXp,
+    totalXp: profile.xp,
+    previousLevel,
+    currentLevel: getLevelByXp(profile.xp),
+    leveledUp: getLevelByXp(profile.xp) > previousLevel,
+    unlockedAchievements,
+  };
+};
+
 export abstract class QuizService {
   static async getQuizzes(userId: string) {
     const profile = await getProfileOrFail(userId);
 
-    const [quizzes, progressList] = await Promise.all([
+    const [quizzes, attempts] = await Promise.all([
       prisma.quiz.findMany({
         where: {
           status: "PUBLISHED",
@@ -122,12 +201,18 @@ export abstract class QuizService {
         },
         orderBy: { createdAt: "asc" },
       }),
-      prisma.userQuizProgress.findMany({
+      prisma.quizAttempt.findMany({
         where: { profileId: profile.id },
+        orderBy: { createdAt: "desc" },
       }),
     ]);
 
-    const progressByQuizId = new Map(progressList.map((progress) => [progress.quizId, progress]));
+    const progressByQuizId = new Map<string, (typeof attempts)[number]>();
+    for (const attempt of attempts) {
+      if (!progressByQuizId.has(attempt.quizId)) {
+        progressByQuizId.set(attempt.quizId, attempt);
+      }
+    }
 
     return quizzes.map((quiz) => {
       const progress = progressByQuizId.get(quiz.id) ?? null;
@@ -142,26 +227,20 @@ export abstract class QuizService {
     const profile = await getProfileOrFail(userId);
     const quiz = await getPublishedQuizOrFail(quizId);
 
-    const progress = await prisma.userQuizProgress.findUnique({
+    const progress = await prisma.quizAttempt.findFirst({
       where: {
-        profileId_quizId: {
-          profileId: profile.id,
-          quizId,
-        },
+        profileId: profile.id,
+        quizId,
       },
+      orderBy: { createdAt: "desc" },
     });
 
     const questionIds = quiz.questions.map((question) => question.id);
     const { questionOrderIds, orderChanged } = resolveQuestionFlow(questionIds, progress);
 
     if (progress && orderChanged) {
-      await prisma.userQuizProgress.update({
-        where: {
-          profileId_quizId: {
-            profileId: profile.id,
-            quizId,
-          },
-        },
+      await prisma.quizAttempt.update({
+        where: { id: progress.id },
         data: {
           questionOrderIds,
         },
@@ -190,23 +269,42 @@ export abstract class QuizService {
       const question = getQuestionOrFail(quiz.questions, questionId);
       const { selectedAnswer, correctAnswer } = getAnswerPairOrFail(question.answers, answerId);
 
-      const progress = await tx.userQuizProgress.upsert({
+      const existingAttempt = await tx.quizAttempt.findFirst({
         where: {
-          profileId_quizId: {
-            profileId: profile.id,
-            quizId: quiz.id,
-          },
-        },
-        create: {
           profileId: profile.id,
           quizId: quiz.id,
-          questionOrderIds: shuffle(quiz.questions.map((entry) => entry.id)),
+          status: "IN_PROGRESS",
         },
-        update: {},
+        orderBy: { createdAt: "desc" },
       });
+
+      const progress =
+        existingAttempt ??
+        (await tx.quizAttempt.create({
+          data: {
+            profileId: profile.id,
+            quizId: quiz.id,
+            totalQuestions: quiz.questions.length,
+            questionOrderIds: shuffle(quiz.questions.map((entry) => entry.id)),
+          },
+        }));
 
       const questionIds = quiz.questions.map((entry) => entry.id);
       const { questionOrderIds, answeredQuestionIds } = resolveQuestionFlow(questionIds, progress);
+
+      if (!questionOrderIds.includes(question.id)) {
+        throw status(409, {
+          code: ERROR_CODES.QUIZ_QUESTION_ALREADY_ANSWERED,
+          message: "Question flow is inconsistent for the selected quiz attempt.",
+        });
+      }
+
+      if (progress.finishedAt) {
+        throw status(409, {
+          code: ERROR_CODES.QUIZ_QUESTION_ALREADY_ANSWERED,
+          message: "This quiz attempt has already been completed.",
+        });
+      }
 
       if (answeredQuestionIds.includes(question.id)) {
         throw status(409, {
@@ -218,22 +316,50 @@ export abstract class QuizService {
       const isCorrect = selectedAnswer.id === correctAnswer.id;
       const nextAnsweredQuestionIds = [...answeredQuestionIds, question.id];
       const nextQuestionIndex = nextAnsweredQuestionIds.length;
+      const correctAnswers = progress.correctAnswers + Number(isCorrect);
+      const wrongAnswers = nextAnsweredQuestionIds.length - correctAnswers;
+      const accuracyPercent =
+        questionIds.length > 0 ? Math.round((correctAnswers / questionIds.length) * 100) : 0;
+      const isCompleted = nextQuestionIndex >= questionIds.length;
 
-      const updatedProgress = await tx.userQuizProgress.update({
-        where: {
-          profileId_quizId: {
-            profileId: profile.id,
-            quizId: quiz.id,
-          },
-        },
+      await tx.quizAttemptAnswer.create({
         data: {
-          currentQuestionIndex: nextQuestionIndex,
-          correctAnswers: progress.correctAnswers + Number(isCorrect),
-          questionOrderIds,
-          answeredQuestionIds: nextAnsweredQuestionIds,
-          completedAt: nextQuestionIndex >= questionIds.length ? new Date() : progress.completedAt,
+          attemptId: progress.id,
+          questionId: question.id,
+          selectedAnswerId: selectedAnswer.id,
+          isCorrect,
         },
       });
+
+      const updatedProgress = await tx.quizAttempt.update({
+        where: { id: progress.id },
+        data: {
+          currentQuestionIndex: nextQuestionIndex,
+          totalQuestions: questionIds.length,
+          correctAnswers,
+          wrongAnswers,
+          score: correctAnswers,
+          accuracyPercent,
+          questionOrderIds,
+          answeredQuestionIds: nextAnsweredQuestionIds,
+          status: isCompleted ? "COMPLETED" : progress.status,
+          finishedAt: isCompleted ? new Date() : null,
+        },
+      });
+
+      const completionResult = isCompleted
+        ? toQuizCompletionResult(
+            updatedProgress,
+            await RewardService.grantQuizCompletionRewards({
+              tx,
+              profileId: profile.id,
+              quizId: quiz.id,
+              attemptId: updatedProgress.id,
+              totalQuestions: questionIds.length,
+              correctAnswers,
+            }),
+          )
+        : null;
 
       return {
         isCorrect,
@@ -242,7 +368,30 @@ export abstract class QuizService {
         nextQuestionIndex: updatedProgress.currentQuestionIndex,
         answeredQuestionIds: toStringArray(updatedProgress.answeredQuestionIds),
         progress: toQuizProgress(updatedProgress, questionOrderIds)!,
+        completionResult,
       };
     });
+  }
+
+  static async getQuizResult(userId: string, quizId: string, attemptId: string) {
+    const profile = await getProfileOrFail(userId);
+
+    const attempt = await prisma.quizAttempt.findFirst({
+      where: {
+        id: attemptId,
+        profileId: profile.id,
+        quizId,
+        status: "COMPLETED",
+      },
+    });
+
+    if (!attempt || !attempt.finishedAt) {
+      throw status(404, {
+        code: ERROR_CODES.QUIZ_NOT_FOUND,
+        message: "Completed quiz result was not found.",
+      });
+    }
+
+    return toQuizCompletionResult(attempt, await getCompletionRewards(profile.id, attempt.id));
   }
 }

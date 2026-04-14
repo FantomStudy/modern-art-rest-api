@@ -1,6 +1,8 @@
 import { t } from "elysia";
-import { __nullable__ } from "./__nullable__";
+
 import { __transformDate__ } from "./__transformDate__";
+
+import { __nullable__ } from "./__nullable__";
 
 export const UserAchievementPlain = t.Object(
   {
@@ -24,6 +26,7 @@ export const UserAchievementRelations = t.Object(
         userId: t.String(),
         displayName: __nullable__(t.String()),
         avatarUrl: __nullable__(t.String()),
+        xp: t.Integer(),
         createdAt: t.Date(),
         updatedAt: t.Date(),
       },
@@ -36,6 +39,19 @@ export const UserAchievementRelations = t.Object(
         name: t.String(),
         description: __nullable__(t.String()),
         iconUrl: __nullable__(t.String()),
+        category: __nullable__(t.String()),
+        rarity: __nullable__(t.String()),
+        ruleType: t.Union(
+          [
+            t.Literal("QUIZ_COMPLETIONS"),
+            t.Literal("QUIZ_PERFECT_SCORE"),
+            t.Literal("QUIZ_CORRECT_ANSWERS"),
+            t.Literal("QUIZ_SINGLE_COMPLETION"),
+          ],
+          { additionalProperties: false },
+        ),
+        ruleConfig: t.Any(),
+        xpReward: t.Integer(),
         isHidden: t.Boolean(),
         createdAt: t.Date(),
         updatedAt: t.Date(),
@@ -176,8 +192,14 @@ export const UserAchievementWhereUnique = t.Recursive(
         ),
         t.Partial(
           t.Object({
-            AND: t.Union([Self, t.Array(Self, { additionalProperties: false })]),
-            NOT: t.Union([Self, t.Array(Self, { additionalProperties: false })]),
+            AND: t.Union([
+              Self,
+              t.Array(Self, { additionalProperties: false }),
+            ]),
+            NOT: t.Union([
+              Self,
+              t.Array(Self, { additionalProperties: false }),
+            ]),
             OR: t.Array(Self, { additionalProperties: false }),
           }),
           { additionalProperties: false },
@@ -261,9 +283,10 @@ export const UserAchievementOrderBy = t.Partial(
   ),
 );
 
-export const UserAchievement = t.Composite([UserAchievementPlain, UserAchievementRelations], {
-  additionalProperties: false,
-});
+export const UserAchievement = t.Composite(
+  [UserAchievementPlain, UserAchievementRelations],
+  { additionalProperties: false },
+);
 
 export const UserAchievementInputCreate = t.Composite(
   [UserAchievementPlainInputCreate, UserAchievementRelationsInputCreate],

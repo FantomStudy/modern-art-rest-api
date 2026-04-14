@@ -23,6 +23,19 @@ export const quizPlugin = new Elysia({ prefix: "/quizzes", detail: { tags: ["Qui
       summary: "Get quiz details",
     },
   })
+  .get(
+    "/:quizId/results/:attemptId",
+    ({ user, params }) => QuizService.getQuizResult(user.id, params.quizId, params.attemptId),
+    {
+      response: {
+        200: QuizModels.QuizCompletionResult,
+        404: ErrorDto,
+      },
+      detail: {
+        summary: "Get completed quiz result",
+      },
+    },
+  )
   .post(
     "/:quizId/questions/:questionId/answer",
     ({ user, params, body }) =>
